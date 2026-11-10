@@ -2,6 +2,7 @@ import {hospital,quickLinks} from './hospital.js';
 import {esc} from './content.js';
 
 const drawings={
+  homepage:'<path d="m3 10 9-7 9 7"/><path d="M5 9v12h14V9M9 21v-8h6v8"/>',
   location:'<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
   toggle:'<path d="M5 8h14M5 16h14"/><circle cx="8" cy="8" r="2" fill="currentColor"/><circle cx="16" cy="16" r="2" fill="currentColor"/>',
 };
@@ -12,6 +13,7 @@ const glyph=name=>images[name]
 
 export function quickMenu(){
   const items=[
+    {key:'homepage',label:'홈페이지',href:quickLinks.homepage},
     {key:'blog',label:'네이버블로그',href:quickLinks.blog},
     {key:'instagram',label:'인스타그램',href:quickLinks.instagram},
     {key:'carrot',label:'당근마켓',href:quickLinks.carrot},

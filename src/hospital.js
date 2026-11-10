@@ -22,6 +22,7 @@ export const hospital = {
 };
 // Public destinations supplied by the hospital website owner.
 export const quickLinks = {
+  homepage: hospital.source,
   blog: 'https://blog.naver.com/yjbesteye',
   instagram: 'https://www.instagram.com/yjbesteye/',
   carrot: 'https://www.daangn.com/kr/local-profile/'+encodeURIComponent('양정베스트안과')+'-fuce85bbnbf8/',
