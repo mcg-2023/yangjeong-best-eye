@@ -6,6 +6,7 @@ import {createApp} from '../src/app.js';
 import {adapt} from '../scripts/sqlite-adapter.mjs';
 import {coverUrl,relatedPosts} from '../src/content.js';
 import {siteOrigin} from '../src/seo.js';
+import {categories} from '../src/hospital.js';
 
 const sql=await readFile('drizzle/0000_posts.sql','utf8');
 const bytes=await readFile('public/assets/medical05.webp');
@@ -16,6 +17,37 @@ const fixture={id:'seo-fixture',title:'검증용 게시글',category:'dry-eye',s
 function setup(){const db=new DatabaseSync(':memory:');db.exec(sql);const env={DB:adapt(db)},app=createApp();
   return {db,env,put(p){db.prepare('INSERT INTO posts VALUES (?,?,?,?)').run(p.id,JSON.stringify(p),p.status,p.updatedAt);},get(path,options={}){return app.fetch(new Request('https://clinic.test'+path),{...env,...options});}};}
 const graph=html=>JSON.parse(html.match(/<script type="application\/ld\+json">([^]*?)<\/script>/)[1])['@graph'];
+const schemas=html=>Array.from(html.matchAll(/<script type="application\/ld\+json">([^]*?)<\/script>/g),match=>JSON.parse(match[1]));
+
+test('homepage exposes one Naver carousel matching visible specialty cards, with absolute unique image and target URLs',async()=>{
+  const {db,get,put}=setup();try{
+    for(const category of categories)put({...fixture,id:'carousel-'+category.slug,category:category.slug});
+    const origin='https://journal.example',env={SITE_URL:origin};
+    const html=await (await get('/',env)).text();
+    const lists=schemas(html).filter(node=>node['@type']==='ItemList');
+    assert.equal(lists.length,1);assert.equal(lists[0]['@context'],'https://schema.org');
+    const items=lists[0].itemListElement;assert.equal(items.length,5);
+    assert.equal(new Set(items.map(item=>item.image)).size,items.length);
+    assert.equal(new Set(items.map(item=>item.url)).size,items.length);
+    for(const [index,category] of categories.entries()){
+      const path='/health/category/'+category.slug+'/',originalImage='/assets/'+category.image;
+      const image=originalImage.replace(/\.webp$/,'-carousel.webp');
+      assert.deepEqual(items[index],{'@type':'ListItem',position:index+1,name:category.name,image:origin+image,url:origin+path});
+      assert.ok(html.includes(`href="${path}"`));assert.ok(html.includes(`src="${originalImage}"`));
+      const square=await readFile('public'+image);
+      assert.equal(square.toString('ascii',0,4),'RIFF');
+      assert.equal(square.toString('ascii',8,16),'WEBPVP8 ');
+      // VP8 frame header stores the image dimensions as 14-bit values.
+      assert.equal(square.readUInt16LE(26)&0x3fff,513);
+      assert.equal(square.readUInt16LE(28)&0x3fff,513);
+      assert.equal((await get(path,env)).status,200);
+    }
+    for(const path of ['/health/','/clinic/','/health/carousel-cataract/','/unknown/']){
+      assert.ok(!schemas(await (await get(path,env)).text()).some(node=>node['@type']==='ItemList'),path);
+    }
+    assert.ok(graph(html).some(node=>node['@type']==='MedicalClinic'));
+  }finally{db.close();}
+});
 
 test('canonical origin, verification and preview indexing controls agree across HTML, sitemap and RSS',async()=>{
   const {db,get,put}=setup();try{
