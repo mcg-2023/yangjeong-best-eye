@@ -22,6 +22,7 @@ export const hospital = {
 };
 // Public destinations supplied by the hospital website owner.
 export const quickLinks = {
+  phone: 'tel:0507-1416-0014',
   homepage: hospital.source,
   blog: 'https://blog.naver.com/yjbesteye',
   instagram: 'https://www.instagram.com/yjbesteye/',
