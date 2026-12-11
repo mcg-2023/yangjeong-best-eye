@@ -198,6 +198,7 @@ body{color:var(--ink);background:#fff;word-break:keep-all;font-size:16px;letter-
 }
 
 .latest-carousel {
+  container-type: inline-size;
   overflow: hidden;
   background: var(--brand);
   color: #fff;
@@ -328,6 +329,17 @@ body{color:var(--ink);background:#fff;word-break:keep-all;font-size:16px;letter-
   object-fit: cover;
 }
 
+@container (max-width: 1180px) {
+  .latest-slide {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+  }
+
+  .latest-image {
+    align-self: end;
+  }
+}
+
 .latest-image-label {
   position: absolute;
   bottom: 22px;
@@ -430,10 +442,6 @@ body{color:var(--ink);background:#fff;word-break:keep-all;font-size:16px;letter-
     font-size: 28px;
   }
 
-  .latest-slide {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .latest-copy {
     padding: 28px 24px;
   }
@@ -448,10 +456,6 @@ body{color:var(--ink);background:#fff;word-break:keep-all;font-size:16px;letter-
 
   .latest-excerpt {
     margin-top: 16px;
-  }
-
-  .latest-image {
-    align-self: end;
   }
 
   .latest-image-label {
