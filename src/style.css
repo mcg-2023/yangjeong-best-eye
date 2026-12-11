@@ -214,7 +214,6 @@ body{color:var(--ink);background:#fff;word-break:keep-all;font-size:16px;letter-
   display: grid;
   grid-area: 1 / 1;
   grid-template-columns: 1.05fr 1fr;
-  min-height: 430px;
   background: var(--brand);
 }
 
@@ -237,7 +236,8 @@ body{color:var(--ink);background:#fff;word-break:keep-all;font-size:16px;letter-
 }
 
 .latest-copy {
-  padding: 46px 48px 40px;
+  align-content: center;
+  padding: 24px 48px;
   min-width: 0;
 }
 
@@ -312,7 +312,7 @@ body{color:var(--ink);background:#fff;word-break:keep-all;font-size:16px;letter-
 .latest-image {
   position: relative;
   display: block;
-  align-self: center;
+  align-self: stretch;
   width: 100%;
   min-width: 0;
   aspect-ratio: var(--post-thumbnail-ratio);
@@ -402,7 +402,7 @@ body{color:var(--ink);background:#fff;word-break:keep-all;font-size:16px;letter-
 
 @media (max-width: 1000px) {
   .latest-copy {
-    padding: 34px 30px;
+    padding: 24px 30px;
   }
 
   .latest-copy h2 {
@@ -432,7 +432,6 @@ body{color:var(--ink);background:#fff;word-break:keep-all;font-size:16px;letter-
 
   .latest-slide {
     grid-template-columns: minmax(0, 1fr);
-    min-height: 0;
   }
 
   .latest-copy {
