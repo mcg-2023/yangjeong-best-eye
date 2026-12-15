@@ -1,5 +1,20 @@
 # 1.2.0-clinic.6 (2026-11-02)
 
+## 1.2.0-clinic.9
+
+- 방문통계 화면과 자동 수집을 공통 ZIP으로 제공합니다.
+- 운영 대표 주소가 지정되지 않은 Vercel Production에서 프로젝트 운영 도메인을 자동으로 사용합니다.
+
+## 1.2.0-clinic.8
+
+- Automatically use the configured primary website and current local preview port for visit collection.
+- Show automatic collection domains in the settings page and retain the saved collection switch and additional domains.
+
+## 1.2.0-clinic.7
+
+- 굿맨 방문통계 화면을 적용했습니다. 단일 날짜의 시간별 추이, 페이지별 진입 이탈률, 이벤트 분류·발생 페이지, 세션 필터와 IP 상세 링크를 제공합니다.
+- clinic.6에서 수집한 Supabase 통계를 같은 테이블과 API에서 불러옵니다.
+
 - Vercel/Supabase visitor analytics, dedicated RLS tables and atomic ingestion RPC
 - Authorized statistics/site management, event drilldown, session timeline and tracker
 - Preserve clinic.5 rich text and original image storage behavior

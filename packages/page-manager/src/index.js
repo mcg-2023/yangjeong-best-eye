@@ -4,7 +4,7 @@ import {createManagerRoutes,isManagerRequest} from './routes.js';
 import {createSupabaseDatabase} from './supabase-database.js';
 import {repository} from './repository.js';
 import {analyticsRoutes} from './analytics.js';
-import {analyticsStore} from './analytics-store.js';
+import {automaticAnalyticsSite} from './analytics-sites.js';
 import {createAdminViews} from './admin-views.js';
 import {latestPosts,postBody,postText,postHeadings,coverUrl} from './content.js';
 export {definePageManager,createSupabaseDatabase,repository,postBody,postText,postHeadings};
@@ -25,8 +25,8 @@ export function createPageManager(input={},options={}){
     const context={DB,...result.context,LOCAL_PREVIEW:local,SITE_URL:env.SITE_URL||url.origin,SITE_INDEXING:env.SITE_INDEXING||'off',VERCEL:env.VERCEL};
     const analyticsPath=publicTrack||/^\/(?:admin\/(?:statistics|sites)(?:\/|$)|api\/statistics(?:\/|$))/.test(url.pathname);
     if(analyticsPath&&config.analytics.enabled){
-      // Only an explicitly configured canonical URL (or loopback preview) can seed the default site.
-      if(env.SITE_URL||local){const canonical=new URL(env.SITE_URL||url.origin);if(['https:','http:'].includes(canonical.protocol)){const store=analyticsStore(DB);if(!await store.site(config.id))await store.saveSite({id:config.id,name:config.siteName,domains:[canonical.host],active:true});}}
+      // Compute the default from trusted settings so an older saved host or port cannot prevent collection.
+      context.AUTOMATIC_ANALYTICS_SITE=automaticAnalyticsSite(config,env,url,local);
       const admin=createAdminViews(config);
       const response=await analyticsRoutes(request,context,config,(title,body)=>admin.adminLayout({title,body,path:url.pathname,csrf:context.CSRF_TOKEN,username:context.ADMIN_USERNAME,local}));
       if(response)return response;

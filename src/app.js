@@ -8,7 +8,7 @@ import {articleHtml} from './html-content.js';
 import {createManagerRoutes} from '../packages/page-manager/src/routes.js';
 import {pageManagerConfig} from './page-manager-config.js';
 import {analyticsRoutes} from '../packages/page-manager/src/analytics.js';
-import {analyticsStore} from '../packages/page-manager/src/analytics-store.js';
+import {automaticAnalyticsSite} from '../packages/page-manager/src/analytics-sites.js';
 
 const xml=s=>esc(s);
 export function createApp(assets={}) {
@@ -23,11 +23,10 @@ export function createApp(assets={}) {
       if(isAdmin&&!authorized){return new Response('사이트 소유자 로그인이 필요합니다.',{status:403,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}});}
       if(publicTrack||/^\/(?:admin\/(?:statistics|sites)(?:\/|$)|api\/statistics(?:\/|$))/.test(path)){
         if(!env.DB)return new Response('통계 저장소 연결이 필요합니다.',{status:503,headers:{'Cache-Control':'no-store'}});
-        if(pageManagerConfig.analytics.enabled&&(env.SITE_URL||env.LOCAL_PREVIEW===true)){
-          const canonical=new URL(siteOrigin(env.SITE_URL,url.origin)),store=analyticsStore(env.DB);
-          if(!await store.site(pageManagerConfig.id))await store.saveSite({id:pageManagerConfig.id,name:pageManagerConfig.siteName,domains:[canonical.host],active:true});
-        }
-        return await analyticsRoutes(request,{...env,ADMIN_AUTHENTICATED:authorized},pageManagerConfig,(title,body)=>admin.adminLayout({title,body,path,csrf:env.CSRF_TOKEN??'',username:env.ADMIN_USERNAME||'관리자',local:env.LOCAL_PREVIEW===true}));
+        const localAnalytics=env.LOCAL_PREVIEW===true&&['localhost','127.0.0.1','[::1]'].includes(url.hostname);
+        const analyticsEnvironment=env.SITE_URL?{...env,SITE_URL:siteOrigin(env.SITE_URL,url.origin)}:env;
+        const automatic=automaticAnalyticsSite(pageManagerConfig,analyticsEnvironment,url,localAnalytics);
+        return await analyticsRoutes(request,{...env,AUTOMATIC_ANALYTICS_SITE:automatic,ADMIN_AUTHENTICATED:authorized},pageManagerConfig,(title,body)=>admin.adminLayout({title,body,path,csrf:env.CSRF_TOKEN??'',username:env.ADMIN_USERNAME||'관리자',local:env.LOCAL_PREVIEW===true}));
       }
       const managed=await manager.fetch(request,{...env,ADMIN_AUTHENTICATED:isAdmin?authorized:env.ADMIN_AUTHENTICATED});
       if(managed)return managed;

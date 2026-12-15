@@ -13,14 +13,14 @@ test('clinic host collects public visits, renders analytics, and keeps analytics
   const payload={kind:'pageview',hitId:randomUUID(),visitorId:randomUUID(),sessionId:randomUUID(),pageViewId:randomUUID(),pageUrl:origin+'/',title:'홈페이지 확인'};
   const send=(patch={},extra={})=>app.fetch(new Request(origin+'/api/public/track?site_id=yjbest',{method:'POST',headers:{origin,'content-type':'application/json','user-agent':'Chrome/120'},body:JSON.stringify({...payload,...patch})}),{...env,...extra});
   try{
-    assert.match(await (await get('/')).text(),/tracker\.js\?v=1\.2\.0-clinic\.6" data-site-id="yjbest"/);
+    assert.match(await (await get('/')).text(),/tracker\.js\?v=1\.2\.0-clinic\.9" data-site-id="yjbest"/);
     assert.equal((await send()).status,204);
     assert.equal((await send({kind:'event',eventName:'전화문의'})).status,204);
     const overview=await (await get('/api/statistics/overview?period=today')).json();
     assert.equal(overview.data.overview.pageViews,1);
     assert.equal(overview.data.events[0].name,'전화문의');
     const sites=await (await get('/api/statistics/sites')).json();
-    assert.deepEqual(sites.data[0].domains,['localhost:5173']);
+    assert.deepEqual(sites.data[0].automaticDomains,['localhost:5173','127.0.0.1:5173']);
     for(const path of ['/admin/statistics/','/admin/sites/','/admin/statistics/session/']){
       const response=await get(path);assert.equal(response.status,200);
       assert.doesNotMatch(await response.text(),/src="\/page-manager\/tracker/);

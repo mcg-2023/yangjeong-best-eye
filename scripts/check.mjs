@@ -5,6 +5,7 @@ import {adapt} from './sqlite-adapter.mjs';
 const source=await readFile('dist/server/index.js','utf8');
 const {default:app}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const db=new DatabaseSync(':memory:');db.exec(await readFile('drizzle/0000_posts.sql','utf8'));
+db.exec(await readFile('drizzle/0001_analytics.sql','utf8'));
 const env={DB:adapt(db),LOCAL_PREVIEW:true},origin='https://clinic.test';
 const get=(path,options=env)=>app.fetch(new Request(origin+path),options);
 try {

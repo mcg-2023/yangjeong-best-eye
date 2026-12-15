@@ -7,6 +7,105 @@ import {analyticsStore} from '../src/analytics-store.js';
 import {aggregate,period,deviceInfo} from '../src/analytics.js';
 import {createSupabaseDatabase} from '../src/supabase-database.js';
 
+test('Vercel can auto-configure the trusted production domain without accepting deployment preview domains', async () => {
+ const store=createSqliteDatabase();
+ const production='https://clinic.vercel.app', preview='https://clinic-preview.vercel.app';
+ let env={VERCEL:'1',VERCEL_ENV:'production',VERCEL_PROJECT_PRODUCTION_URL:'clinic.vercel.app'};
+ const manager=createPageManager({id:'clinic'},{storage:store,environment:()=>env});
+ const preflight=(url,source)=>manager.fetch(new Request(url+'/api/public/track?site_id=clinic',{
+  method:'OPTIONS',headers:{origin:source,'access-control-request-method':'POST'},
+ }));
+ try{
+  const response=await preflight(production,production);
+  assert.equal(response.status,204);
+  assert.equal(response.headers.get('access-control-allow-origin'),production);
+  assert.equal((await preflight(preview,preview)).status,403);
+  env={...env,VERCEL_ENV:'preview'};
+  assert.equal((await preflight(preview,production)).status,403);
+ }finally{store.close();}
+});
+
+test('automatic collection follows the local port, preserves saved settings and rejects other origins', async () => {
+ const DB=createSqliteDatabase();
+ const store=analyticsStore(DB);
+ const manager=createPageManager({id:'clinic',siteName:'기본 사이트'},{storage:DB,localPreview:true,environment:()=>({})});
+ const current='http://127.0.0.1:5199';
+ const open=(path,init)=>manager.fetch(new Request(current+path,init));
+ const send=source=>open('/api/public/track?site_id=clinic',{method:'POST',headers:{
+  origin:source,'content-type':'application/json','user-agent':'Chrome/120'},
+  body:JSON.stringify({kind:'pageview',pageUrl:source+'/',hitId:randomUUID(),pageViewId:randomUUID(),visitorId:randomUUID(),sessionId:randomUUID()})});
+ try {
+  assert.equal((await send(current)).status,204,'The first visit is collected with no site row');
+  assert.equal(await store.site('clinic'),null,'Default settings do not write to the database');
+  await store.saveSite({id:'clinic',name:'저장한 이름',domains:['127.0.0.1:5183'],active:true});
+  assert.equal((await send('http://localhost:5199')).status,204);
+  assert.equal((await send('http://localhost:5200')).status,403);
+  assert.equal((await send('https://unapproved.example')).status,403);
+  const {data:[site]}=await (await open('/api/statistics/sites')).json();
+  assert.equal(site.name,'저장한 이름');
+  assert.deepEqual(site.automaticDomains,['127.0.0.1:5199','localhost:5199']);
+  assert.deepEqual(site.domains,['127.0.0.1:5199','localhost:5199','127.0.0.1:5183']);
+  const saved=await open('/api/statistics/sites',{method:'POST',headers:{origin:current},
+   body:new URLSearchParams({id:'clinic',name:'저장한 이름',domains:'',csrf:'local-preview'})});
+  assert.equal(saved.status,303,'The primary site can be paused without entering a domain');
+  assert.equal((await send(current)).status,403);
+  assert.equal((await store.site('clinic')).active,false);
+ } finally { DB.close(); }
+});
+
+test('the configured production origin overrides the fallback without trusting the request host', async () => {
+ const DB=createSqliteDatabase();
+ const site='https://clinic.test',fallback='https://fallback.test',untrusted='https://preview.test';
+ let settings={};
+ const manager=createPageManager({id:'clinic',analytics:{defaultOrigin:fallback}},{storage:DB,environment:()=>settings});
+ const send=source=>manager.fetch(new Request(untrusted+'/api/public/track?site_id=clinic',{method:'POST',headers:{
+  origin:source,'content-type':'application/json','user-agent':'Chrome/120'},
+  body:JSON.stringify({kind:'pageview',pageUrl:source+'/',hitId:randomUUID(),pageViewId:randomUUID(),visitorId:randomUUID(),sessionId:randomUUID()})}));
+ try {
+  assert.equal((await send(fallback)).status,204);
+  assert.equal((await send(untrusted)).status,403);
+  settings={SITE_URL:site};
+  assert.equal((await send(site)).status,204);
+  assert.equal((await send(fallback)).status,403);
+  assert.equal((await send('http://clinic.test')).status,403);
+ } finally { DB.close(); }
+});
+
+test('Goodman report shows hourly buckets, landing bounce rates, independent bot totals and session search', async () => {
+  const fixtureData = fixture();
+  try {
+    const {hit, send, request} = fixtureData;
+    const url = origin + '/health/?tag=' + encodeURIComponent('건강') + '&token=private#fragment';
+    assert.equal((await send({pageUrl: url})).status, 204);
+    await send({pageViewId: randomUUID(), pageUrl: origin + '/guide/'});
+    await send({kind: 'event', hitId: randomUUID(), eventName: '예약 완료', eventCategory: 'conversion', pageUrl: url});
+    await send({kind: 'event', hitId: randomUUID(), eventName: '예약 완료', eventCategory: 'conversion', pageUrl: url});
+    await send({kind: 'event', hitId: randomUUID(), eventName: '예약 완료', eventCategory: 'click', pageUrl: url});
+    await send({sessionId: randomUUID(), visitorId: randomUUID(), pageViewId: randomUUID(), pageUrl: origin + '/bot/'}, {'user-agent':'Mozilla/5.0 (compatible; Googlebot/2.1)'});
+    const query = '/api/statistics/overview?period=today&session_device=Mobile&session_search=health';
+    const {data} = await (await request(query)).json();
+    assert.equal(data.trend.length, 24);
+    assert.equal(data.trend[0].date, '00시');
+    assert.equal(data.trend[23].date, '23시');
+    assert.equal(data.trend.reduce((total, entry) => total + entry.pageViews, 0), 2);
+    assert.equal(data.bots[0].name, '구글봇');
+    assert.equal(data.overview.visitors, 1);
+    assert.equal(data.pagination.total, 1);
+    assert.equal(data.sessions[0].sessionId, hit.sessionId);
+    const page = data.pages.find(entry => entry.name.includes('/health/'));
+    assert.equal(page.name, origin + '/health/?tag=' + encodeURIComponent('건강'));
+    assert.equal(page.entranceBounceRate, 0);
+    assert.equal(data.pages.find(entry => entry.name.endsWith('/guide/')).entranceBounceRate, null);
+    assert.deepEqual(data.events.map(event => [event.category, event.count, event.visitors]), [['conversion', 2, 1], ['click', 1, 1]]);
+    assert.equal(data.events[0].pages[0].visitors, 1);
+    const filtered = (await (await request(query + '&session_os=Windows')).json()).data;
+    assert.equal(filtered.pagination.total, 0);
+    assert.equal(filtered.overview.visitors, 1);
+  } finally {
+    fixtureData.DB.close();
+  }
+});
+
 const origin='http://localhost:5180';
 function fixture(options={}){
  const DB=createSqliteDatabase(),manager=createPageManager({id:'clinic',siteName:'테스트 병원',...options.config},{storage:DB,localPreview:true,environment:()=>({}),...options});

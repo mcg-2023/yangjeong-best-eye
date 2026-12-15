@@ -14,14 +14,25 @@
   function get(kind, key) { try { return window[kind].getItem(prefix + key) || memory[key]; } catch (_) { return memory[key]; } }
   function set(kind, key, value) { memory[key] = value; try { window[kind].setItem(prefix + key, value); } catch (_) {} }
   var visitor = get('localStorage', 'visitor') || uuid(); set('localStorage', 'visitor', visitor);
-  function clean(value) { try { var u = new URL(value); return /^https?:$/.test(u.protocol) ? u.origin + u.pathname : ''; } catch (_) { return ''; } }
+  function clean(value, page) {
+    try {
+      var url = new URL(value);
+      if (!/^https?:$/.test(url.protocol) || url.username || url.password) return '';
+      var params = new URLSearchParams();
+      if (page) ['tag', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'].forEach(function (key) {
+        var value = url.searchParams.get(key);
+        if (value) params.set(key, value.slice(0, 150));
+      });
+      return url.origin + url.pathname + (params.toString() ? '?' + params : '');
+    } catch (_) { return ''; }
+  }
   function session() {
     var now = Date.now(), value;
     try { value = JSON.parse(get('sessionStorage', 'session') || 'null'); } catch (_) {}
     if (!value || now - value.last > 1800000) {
       var query = new URLSearchParams(location.search), utm = {};
       ['source', 'medium', 'campaign', 'term', 'content'].forEach(function (k) { utm[k] = query.get('utm_' + k) || ''; });
-      value = { id: uuid(), landing: clean(location.href), referrer: clean(document.referrer), utm: utm };
+      value = { id: uuid(), landing: clean(location.href, true), referrer: clean(document.referrer), utm: utm };
     }
     value.last = now; set('sessionStorage', 'session', JSON.stringify(value)); return value;
   }
@@ -39,7 +50,7 @@
   }
   function start() {
     if (/^\/(admin|api)(\/|$)/.test(location.pathname)) { current = null; return; }
-    current = { id: uuid(), session: session(), url: clean(location.href), title: document.title, elapsed: 0, visibleSince: document.visibilityState === 'hidden' ? 0 : Date.now(), scroll: {} };
+    current = { id: uuid(), session: session(), url: clean(location.href, true), title: document.title, elapsed: 0, visibleSince: document.visibilityState === 'hidden' ? 0 : Date.now(), scroll: {} };
     send('pageview');
   }
   function ensure() { var s = session(); if (!current || s.id !== current.session.id) { checkpoint(); start(); } }
@@ -51,7 +62,7 @@
   document.addEventListener('click', function (e) { var el = e.target && e.target.closest && e.target.closest('[data-track-event]'); if (el) trackEvent(el.getAttribute('data-track-event'), el.getAttribute('data-track-category'), el.getAttribute('data-track-value')); });
   var scrollPending = false;
   window.addEventListener('scroll', function () { if (scrollPending) return; scrollPending = true; window.setTimeout(function () { scrollPending = false; ensure(); if (!current) return; var size = document.documentElement.scrollHeight - innerHeight; if (size <= 0) return; var depth = Math.min(100, Math.round(scrollY / size * 100)); thresholds.forEach(function (t) { if (depth >= t && !current.scroll[t]) { current.scroll[t] = true; trackEvent('스크롤 ' + t + '%', 'scroll', t); } }); }, 200); }, { passive: true });
-  function changed() { if (!current || clean(location.href) !== current.url) { checkpoint(); start(); } }
+  function changed() { if (!current || clean(location.href, true) !== current.url) { checkpoint(); start(); } }
   ['pushState', 'replaceState'].forEach(function (method) { var original = history[method]; history[method] = function () { var result = original.apply(this, arguments); changed(); return result; }; });
   window.addEventListener('popstate', changed);
   window.PageManagerTracker = { trackEvent: trackEvent };
