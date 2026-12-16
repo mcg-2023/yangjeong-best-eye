@@ -16,15 +16,21 @@ function group(items, key) {
   return [...counts].map(([name, count]) => ({name, count})).sort(byCount);
 }
 
-function summarizePages(sessions, query) {
+function summarizePages(sessions, query, titleSuffix) {
   const groups = new Map();
   for (const session of sessions) {
     for (const view of session.views) {
-      if (!normalize(view.pageUrl).includes(query)) continue;
       let page = groups.get(view.pageUrl);
       if (!page) {
-        page = {name: view.pageUrl, title: view.title || '', count: 0, ids: new Set(), timed: 0, totalSeconds: 0, entrances: 0, bounces: 0};
+        page = {name: view.pageUrl, title: '', titleAt: '', count: 0, ids: new Set(), timed: 0, totalSeconds: 0, entrances: 0, bounces: 0};
         groups.set(view.pageUrl, page);
+      }
+      const capturedTitle = typeof view.title === 'string' ? view.title.trim() : '';
+      const title = titleSuffix && capturedTitle.endsWith(titleSuffix)
+        ? capturedTitle.slice(0, -titleSuffix.length).trim() : capturedTitle;
+      if (title && view.createdAt >= page.titleAt) {
+        page.title = title;
+        page.titleAt = view.createdAt;
       }
       page.count++;
       page.ids.add(siteKey(view, 'visitorId'));
@@ -38,7 +44,8 @@ function summarizePages(sessions, query) {
       }
     }
   }
-  return [...groups.values()].map(page => ({
+  return [...groups.values()].filter(page => !query ||
+    normalize(page.name).includes(query) || normalize(page.title).includes(query)).map(page => ({
     name: page.name, title: page.title, count: page.count, visitors: page.ids.size,
     avgDurationSeconds: page.timed ? Math.round(page.totalSeconds / page.timed) : null,
     entranceBounceRate: page.entrances ? percent(page.bounces, page.entrances) : null,
@@ -93,7 +100,7 @@ function trendRows(views, range) {
 }
 
 export function aggregate(hits, firstSeen, range, {
-  visitorType = 'human', page = '', event = '', sessionPage = 1, sessionFilters = {},
+  visitorType = 'human', page = '', event = '', sessionPage = 1, sessionFilters = {}, pageTitleSuffix = '',
 } = {}) {
   const allSessions = new Map();
   const durations = new Map();
@@ -155,7 +162,7 @@ export function aggregate(hits, firstSeen, range, {
       avgDurationSeconds: measured.length ? Math.round(measured.reduce((sum, view) => sum + view.seconds, 0) / measured.length) : null,
     },
     trend: trendRows(views, range),
-    pages: summarizePages(sessions, normalize(page).trim()),
+    pages: summarizePages(sessions, normalize(page).trim(), pageTitleSuffix),
     events: summarizeEvents(events, normalize(event).trim()),
     referrers: group(rows, row => row.source),
     devices: group(rows, row => row.device),

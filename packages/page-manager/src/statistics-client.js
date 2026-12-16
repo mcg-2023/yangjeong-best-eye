@@ -62,7 +62,7 @@ const searchURL = value => {
 };
 const categoryLabels = {conversion: '전환', click: '클릭', scroll: '스크롤'};
 const rate = value => value == null ? '—' : value + '%';
-const urlCell = url => `<span class="pm-url" title="${escape(url)}">${link(url, url)}</span>`;
+const urlCell = (url, label = url) => `<span class="pm-url" title="${escape(label === url ? url : `${label}\n${url}`)}">${link(url, label)}</span>`;
 const shortStamp = value => new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Seoul', dateStyle:'short', timeStyle:'short'}).format(new Date(value));
 
 if ($('#pm-statistics')) {
@@ -106,10 +106,11 @@ if ($('#pm-statistics')) {
   function renderPages() {
     const query = searchText(panelSearch.value);
     const key = sort.value;
-    const pages = data.pages.filter(page => searchText(page.name).includes(query) || searchURL(page.name).includes(query));
+    const pages = data.pages.filter(page =>
+      searchText(page.title).includes(query) || searchText(page.name).includes(query) || searchURL(page.name).includes(query));
     pages.sort((a,b) => (b[key] ?? -1) - (a[key] ?? -1) || b.count - a.count || a.name.localeCompare(b.name));
     const rows = pages.map(page => [
-      urlCell(page.name), number(page.count), number(page.visitors),
+      urlCell(page.name, page.title || page.name), number(page.count), number(page.visitors),
       duration(page.avgDurationSeconds), rate(page.entranceBounceRate),
     ]);
     const headers = ['페이지','조회수','순방문자','평균 체류시간','이탈률'];

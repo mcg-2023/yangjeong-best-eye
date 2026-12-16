@@ -106,6 +106,32 @@ test('Goodman report shows hourly buckets, landing bounce rates, independent bot
   }
 });
 
+test('popular pages use the latest nonempty title and retain every view when searching by title', async t => {
+ t.mock.timers.enable({apis:['Date'],now:Date.now()});
+ const f = fixture({config:{analytics:{pageTitleSuffix:' | 테스트 병원'}}});
+ try {
+  for (const title of ['이전 제목 | 테스트 병원', '새 게시글 제목 | 테스트 병원', '   ']) {
+   const response = await f.send({pageViewId:randomUUID(),title});
+   assert.equal(response.status,204);
+   t.mock.timers.tick(1000);
+  }
+  const withoutTitle = origin+'/untitled/';
+  await f.send({pageViewId:randomUUID(),pageUrl:withoutTitle,title:''});
+  const path = '/api/statistics/overview?period=today';
+  const {data} = await (await f.request(path)).json();
+  assert.deepEqual(data.pages.map(({name,title,count}) => ({name,title,count})), [
+   {name:f.hit.pageUrl,title:'새 게시글 제목',count:3}, {name:withoutTitle,title:'',count:1},
+  ]);
+  for (const query of ['새 게시글', '/articles/notice/']) {
+   const response = await f.request(path+'&page_filter='+encodeURIComponent(query));
+   const {data:filtered} = await response.json();
+   assert.equal(filtered.pages.length,1);
+   assert.equal(filtered.pages[0].name,f.hit.pageUrl);
+   assert.equal(filtered.pages[0].count,3);
+  }
+ } finally { f.DB.close(); }
+});
+
 const origin='http://localhost:5180';
 function fixture(options={}){
  const DB=createSqliteDatabase(),manager=createPageManager({id:'clinic',siteName:'테스트 병원',...options.config},{storage:DB,localPreview:true,environment:()=>({}),...options});

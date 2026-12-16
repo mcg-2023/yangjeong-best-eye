@@ -1,6 +1,6 @@
 {
   "name": "page-manager-website-starter",
-  "version": "1.2.0-clinic.9",
+  "version": "1.2.0-clinic.10",
   "private": true,
   "type": "module",
   "engines": {"node": "24.x"},

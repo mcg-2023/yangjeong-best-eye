@@ -111,7 +111,7 @@ export async function analyticsRoutes(request,env,config,desk){
    const pairs=[...new Map(hits.filter(h=>h.kind==='pageview').map(h=>[h.siteId+':'+h.visitorId,h])).values()];
    const sessionFilters = Object.fromEntries(['device', 'os', 'browser', 'source', 'search']
      .map(key => [key, text(url.searchParams.get('session_' + key))]));
-   const options = {visitorType: type, page: text(url.searchParams.get('page_filter')),
+   const options = {visitorType: type, page: text(url.searchParams.get('page_filter')), pageTitleSuffix: config.analytics.pageTitleSuffix,
      event: text(url.searchParams.get('event_filter')), sessionPage: url.searchParams.get('session_page'), sessionFilters};
    if (path === '/api/statistics/session-networks') {
      const {sessions} = aggregate(hits, {}, range, options);
