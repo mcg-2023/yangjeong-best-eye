@@ -1,5 +1,5 @@
 import {isIP} from 'node:net';
-import {aggregate} from './analytics-report.js';
+import {aggregate,normalizeScrollEvent} from './analytics-report.js';
 import {sessionNetworks} from './analytics-networks.js';
 import {analyticsStore} from './analytics-store.js';
 import {withAutomaticSite,withAutomaticSites} from './analytics-sites.js';
@@ -76,7 +76,9 @@ export async function analyticsRoutes(request,env,config,desk){
    let ip='';if(env.VERCEL==='1'||config.analytics.trustProxy){const candidate=((env.VERCEL==='1'?request.headers.get('x-vercel-forwarded-for'):null)||request.headers.get('x-forwarded-for')||request.headers.get('x-real-ip')||'').split(',')[0].trim();if(isIP(candidate))ip=candidate;}
    const ua=text(request.headers.get('user-agent'),1000),utm={};for(const key of ['source','medium','campaign','term','content'])utm[key]=text(p.utm?.[key],150);
    const hit={id:id+':'+p.kind+':'+(p.kind==='event'?p.hitId:p.pageViewId),siteId:id,kind:p.kind,visitorId:p.visitorId,sessionId:p.sessionId,pageViewId:p.pageViewId,createdAt:new Date().toISOString(),pageUrl,title:text(p.title),landingPage:safeUrl(p.landingPage,true)||pageUrl,referrer:safeUrl(p.referrer),source:source(p.referrer && safeUrl(p.referrer) || (utm.source.includes('.') ? 'https://'+utm.source : '')),utm,ua,ip,...deviceInfo(ua,p.automation===true),duration:Math.max(0,Math.min(86400,Math.round(Number(p.duration)||0))),eventName:text(p.eventName),eventCategory:text(p.eventCategory,100),eventValue:text(p.eventValue)};
-   await store.addHit(hit);return new Response(null,{status:204,headers:{...cors,'Cache-Control':'no-store'}});
+   const normalizedHit=normalizeScrollEvent(hit);
+   if(normalizedHit)await store.addHit(normalizedHit);
+   return new Response(null,{status:204,headers:{...cors,'Cache-Control':'no-store'}});
  }
  if(path==='/admin/statistics'||path==='/admin/sites')return new Response(null,{status:308,headers:{Location:path+'/'+url.search}});
  if(request.method==='POST'&&path==='/api/statistics/sites'){
@@ -100,7 +102,8 @@ export async function analyticsRoutes(request,env,config,desk){
  if(path==='/admin/statistics/session/')return desk('방문 세션 상세',sessionPage());
  if(path==='/api/statistics/session'){
    const site=url.searchParams.get('site'),session=url.searchParams.get('session');if(!siteId.test(site||'')||!uuid.test(session||''))return json({error:'세션을 확인해주세요.'},400);
-   const hits=await store.hits({site,session});return hits.length?json({data:hits}):json({error:'세션을 찾을 수 없습니다.'},404);
+   const hits=(await store.hits({site,session})).map(normalizeScrollEvent).filter(Boolean);
+   return hits.length?json({data:hits}):json({error:'세션을 찾을 수 없습니다.'},404);
  }
  if(!['/api/statistics/overview','/api/statistics/session-networks'].includes(path))return json({error:'페이지를 찾을 수 없습니다.'},404);
  try{

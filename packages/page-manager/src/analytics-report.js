@@ -6,6 +6,26 @@ const siteKey = (row, field) => row.siteId + ':' + row[field];
 const percent = (count, total) => Math.round(count / total * 1000) / 10;
 const normalize = value => String(value ?? '').toLowerCase();
 const byCount = (a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ko');
+const halfRead = '스크롤 절반만 읽음';
+const readToEnd = '스크롤 끝까지 읽음';
+const scrollOrder = new Map([[halfRead, 0], [readToEnd, 1]]);
+
+export function normalizeScrollEvent(hit) {
+  if (hit.kind !== 'event' || hit.eventCategory !== 'scroll') return hit;
+  switch (hit.eventName) {
+    case '스크롤 25%':
+    case '스크롤 75%':
+      return null;
+    case '스크롤 50%':
+    case '글 절반 읽음':
+      return {...hit, eventName: halfRead};
+    case '스크롤 90%':
+    case '글 끝까지 읽음':
+      return {...hit, eventName: readToEnd};
+    default:
+      return hit;
+  }
+}
 
 function group(items, key) {
   const counts = new Map();
@@ -54,8 +74,9 @@ function summarizePages(sessions, query, titleSuffix) {
 
 function summarizeEvents(hits, query) {
   const groups = new Map();
-  for (const hit of hits) {
-    if (!normalize(hit.eventName).includes(query) || !hit.eventName) continue;
+  for (const recorded of hits) {
+    const hit = normalizeScrollEvent(recorded);
+    if (!hit?.eventName || !normalize(hit.eventName).includes(query)) continue;
     const category = hit.eventCategory || 'click';
     const key = JSON.stringify([category, hit.eventName]);
     if (!groups.has(key)) groups.set(key, {name: hit.eventName, category, hits: []});
@@ -77,8 +98,12 @@ function summarizeEvents(hits, query) {
     };
   }).sort((a, b) => {
     const order = {conversion: 0, click: 1, scroll: 2};
-    return (order[a.category] ?? 3) - (order[b.category] ?? 3) ||
-      (a.category === 'scroll' && b.category === 'scroll' ? a.name.localeCompare(b.name, 'ko', {numeric: true}) : byCount(a,b));
+    const categoryOrder = (order[a.category] ?? 3) - (order[b.category] ?? 3);
+    if (a.category === 'scroll' && b.category === 'scroll') {
+      return (scrollOrder.get(a.name) ?? scrollOrder.size) - (scrollOrder.get(b.name) ?? scrollOrder.size) ||
+        a.name.localeCompare(b.name, 'ko', {numeric: true});
+    }
+    return categoryOrder || byCount(a,b);
   });
 }
 

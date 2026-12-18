@@ -156,6 +156,29 @@ test('collector → SQLite → dashboard: deduplication, duration, event drilldo
   assert.match(await(await f.request('/admin/posts/')).text(),/게시글 관리/);
  }finally{f.DB.close();}
 });
+test('scroll reports merge old and new names and ignore retired milestones', async () => {
+ const f = fixture();
+ try {
+  assert.equal((await f.send()).status, 204);
+  const store = analyticsStore(f.DB);
+  for (const depth of [25, 50, 75, 90]) {
+   await store.addHit({ ...f.hit, kind:'event', id:randomUUID(), siteId:'clinic', createdAt:new Date().toISOString(),
+    eventName:`스크롤 ${depth}%`, eventCategory:'scroll', eventValue:String(depth) });
+  }
+  for (const [eventName,eventValue] of [['글 절반 읽음','50'], ['스크롤 끝까지 읽음','90'], ['스크롤 75%','75']]) {
+   assert.equal((await f.send({kind:'event',hitId:randomUUID(),eventCategory:'scroll',eventName,eventValue})).status, 204);
+  }
+  assert.equal((await store.hits()).length, 7);
+  const {data} = await (await f.request('/api/statistics/overview?period=today')).json();
+  assert.deepEqual(data.events.map(({name,count,visitors}) => [name,count,visitors]), [
+   ['스크롤 절반만 읽음', 2, 1], ['스크롤 끝까지 읽음', 2, 1],
+  ]);
+  const {data: session} = await (await f.request('/api/statistics/session?site=clinic&session='+f.hit.sessionId)).json();
+  assert.deepEqual(session.filter(hit => hit.kind === 'event').map(hit => hit.eventValue).sort(), ['50','50','90','90']);
+  assert.deepEqual(new Set(session.filter(hit => hit.kind === 'event').map(hit => hit.eventName)),
+   new Set(['스크롤 절반만 읽음','스크롤 끝까지 읽음']));
+ } finally { f.DB.close(); }
+});
 test('origin allowlist, preflight, malformed requests, disabled sites and methods',async()=>{
  const f=fixture();try{
   assert.equal((await f.send({}, {origin:'https://evil.example'})).status,403);

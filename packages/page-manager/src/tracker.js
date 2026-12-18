@@ -9,7 +9,8 @@
   if (window.__pmTrackers[site]) return;
   window.__pmTrackers[site] = true;
   var endpoint = new URL('/api/public/track?site_id=' + encodeURIComponent(site), script.src).href;
-  var prefix = '_pm_' + site + '_', memory = {}, current, thresholds = [25, 50, 75, 90];
+  var prefix = '_pm_' + site + '_', memory = {}, current;
+  var scrollMilestones = [[50, '스크롤 절반만 읽음'], [90, '스크롤 끝까지 읽음']];
   function uuid() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var n = Math.random() * 16 | 0; return (c === 'x' ? n : (n & 3 | 8)).toString(16); }); }
   function get(kind, key) { try { return window[kind].getItem(prefix + key) || memory[key]; } catch (_) { return memory[key]; } }
   function set(kind, key, value) { memory[key] = value; try { window[kind].setItem(prefix + key, value); } catch (_) {} }
@@ -59,9 +60,75 @@
   window.addEventListener('pagehide', function () { checkpoint(); if (current) current.visibleSince = 0; });
   window.addEventListener('pageshow', function (e) { if (e.persisted) { ensure(); if (current) current.visibleSince = Date.now(); } });
   window.setInterval(function () { if (document.visibilityState !== 'hidden') { ensure(); checkpoint(); } }, 30000);
-  document.addEventListener('click', function (e) { var el = e.target && e.target.closest && e.target.closest('[data-track-event]'); if (el) trackEvent(el.getAttribute('data-track-event'), el.getAttribute('data-track-category'), el.getAttribute('data-track-value')); });
+  var channels = [
+    ['booking.naver.com', '네이버예약 클릭'],
+    ['blog.naver.com', '네이버 블로그 클릭'],
+    ['place.naver.com', '네이버지도 클릭'],
+    ['map.naver.com', '네이버지도 클릭'],
+    ['naver.me', '네이버 바로가기 클릭'],
+    ['map.kakao.com', '카카오맵 클릭'],
+    ['kko.to', '카카오 바로가기 클릭'],
+    ['pf.kakao.com', '카카오문의'],
+    ['open.kakao.com', '카카오문의'],
+    ['kakao.link', '카카오문의'],
+    ['instagram.com', '인스타그램 클릭'],
+    ['youtube.com', '유튜브 클릭'],
+    ['youtu.be', '유튜브 클릭'],
+    ['daangn.com', '당근마켓 클릭'],
+    ['ylas-clinic.com', '공식 홈페이지 클릭']
+  ];
+  function recordLink(event) {
+    if (event.type === 'auxclick' && event.button !== 1) return;
+    var target = event.target;
+    if (!target || !target.closest || /^\/(admin|api)(\/|$)/.test(location.pathname)) return;
+    var custom = target.closest('[data-track-event]');
+    if (custom && custom.dataset.trackEvent) {
+      trackEvent(custom.dataset.trackEvent, custom.dataset.trackCategory, custom.dataset.trackValue);
+      return;
+    }
+    var anchor = target.closest('a[href], area[href]');
+    if (!anchor) return;
+    var href = anchor.getAttribute('href').trim();
+    if (!href || href[0] === '#') return;
+    var url;
+    try { url = new URL(href, document.baseURI); } catch (_) { return; }
+    if (url.protocol === 'tel:') return trackEvent('전화문의', 'click');
+    if (url.protocol === 'sms:') return trackEvent('문자 문의', 'click');
+    if (url.protocol === 'mailto:') return trackEvent('이메일 클릭', 'click');
+    if (url.protocol === 'kakaotalk:') return trackEvent('카카오문의', 'click');
+    if (!/^https?:$/.test(url.protocol) || url.username || url.password) return;
+    var internal = url.origin === location.origin;
+    if (internal && /^\/(admin|api)(\/|$)/.test(url.pathname)) return;
+    if (internal && url.pathname === location.pathname && url.search === location.search && url.hash) return;
+    var channel = channels.find(function (entry) {
+      return url.hostname === entry[0] || url.hostname.endsWith('.' + entry[0]);
+    });
+    var name = internal ? '내부 링크 클릭 · ' + url.pathname : '외부 링크 클릭 · ' + url.hostname + url.pathname;
+    if (channel) name = channel[1];
+    trackEvent(name, 'click', clean(url.href));
+  }
+  document.addEventListener('click', recordLink, true);
+  document.addEventListener('auxclick', recordLink, true);
   var scrollPending = false;
-  window.addEventListener('scroll', function () { if (scrollPending) return; scrollPending = true; window.setTimeout(function () { scrollPending = false; ensure(); if (!current) return; var size = document.documentElement.scrollHeight - innerHeight; if (size <= 0) return; var depth = Math.min(100, Math.round(scrollY / size * 100)); thresholds.forEach(function (t) { if (depth >= t && !current.scroll[t]) { current.scroll[t] = true; trackEvent('스크롤 ' + t + '%', 'scroll', t); } }); }, 200); }, { passive: true });
+  window.addEventListener('scroll', function () {
+    if (scrollPending) return;
+    scrollPending = true;
+    window.setTimeout(function () {
+      scrollPending = false;
+      ensure();
+      if (!current) return;
+      var size = document.documentElement.scrollHeight - innerHeight;
+      if (size <= 0) return;
+      var depth = scrollY / size * 100;
+      scrollMilestones.forEach(function (milestone) {
+        var threshold = milestone[0];
+        if (depth >= threshold && !current.scroll[threshold]) {
+          current.scroll[threshold] = true;
+          trackEvent(milestone[1], 'scroll', threshold);
+        }
+      });
+    }, 200);
+  }, { passive: true });
   function changed() { if (!current || clean(location.href, true) !== current.url) { checkpoint(); start(); } }
   ['pushState', 'replaceState'].forEach(function (method) { var original = history[method]; history[method] = function () { var result = original.apply(this, arguments); changed(); return result; }; });
   window.addEventListener('popstate', changed);
