@@ -81,7 +81,7 @@ export function analyticsPage() {
       <p class="pm-panel-note">시작 시각을 클릭하면 세션별 이동 경로를 확인할 수 있습니다. 접속 IP를 클릭하면 목록에서 해당 IP만 표시합니다. 회선 배지는 서버가 역DNS로 확인한 경우 표시됩니다.</p>
     </section>
     <details class="pm-panel pm-campaign-panel"><summary>UTM 캠페인</summary><div id="pm-campaigns"></div></details>
-  </div><script type="module" src="/page-manager/statistics.js?v=1.2.0-clinic.12"></script>`;
+  </div><script type="module" src="/page-manager/statistics.js?v=1.2.0-clinic.13"></script>`;
 }
 
 export function sitesPage(sites, env, config) {
@@ -119,4 +119,4 @@ export function sitesPage(sites, env, config) {
   <section class="pm-panel"><h2>클릭 이벤트 연결</h2><pre class="pm-code"><code>${esc('<a href="tel:전화번호" data-track-event="전화 버튼 클릭">전화문의</a>')}</code></pre><p>스크롤 25·50·75·90%는 자동 수집됩니다. 관리자 화면은 수집에서 제외됩니다.</p><p>로그인한 관리자만 통계를 조회할 수 있습니다. Vercel에서는 플랫폼의 접속 IP 헤더를 사용합니다.</p><p>기본 사이트 ID <code>${esc(config.id)}</code></p></section>
  </div>`;
 }
-export function sessionPage(){return `<div class="pm-stats" id="pm-session"><div class="pm-title"><div><h1>방문 세션 상세</h1><p>유입부터 페이지 이동과 이벤트까지 확인합니다.</p></div><a class="btn" href="/admin/statistics/" id="pm-back">방문통계로 돌아가기</a></div><div id="pm-error" class="pm-error" role="alert" hidden></div><section class="pm-panel"><h2>접속 정보</h2><dl id="pm-session-info" class="pm-info"><dt>조회 상태</dt><dd>불러오는 중입니다.</dd></dl></section><section class="pm-panel"><h2>페이지 이동 경로</h2><div id="pm-timeline"></div></section></div><script type="module" src="/page-manager/statistics.js?v=1.2.0-clinic.12"></script>`;}
+export function sessionPage(){return `<div class="pm-stats" id="pm-session"><div class="pm-title"><div><h1>방문 세션 상세</h1><p>유입부터 페이지 이동과 이벤트까지 확인합니다.</p></div><a class="btn" href="/admin/statistics/" id="pm-back">방문통계로 돌아가기</a></div><div id="pm-error" class="pm-error" role="alert" hidden></div><section class="pm-panel"><h2>접속 정보</h2><dl id="pm-session-info" class="pm-info"><dt>조회 상태</dt><dd>불러오는 중입니다.</dd></dl></section><section class="pm-panel"><h2>페이지 이동 경로</h2><div id="pm-timeline"></div></section></div><script type="module" src="/page-manager/statistics.js?v=1.2.0-clinic.13"></script>`;}

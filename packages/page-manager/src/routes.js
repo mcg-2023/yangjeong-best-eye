@@ -90,7 +90,23 @@ export function createManagerRoutes(input={},options={}){
   const posts=await repo.list();
       if(path==='/admin/')return url.searchParams.has('status')?redirect('/admin/posts/'+url.search):desk('대시보드',admin.dashboard(posts));
       if(path==='/admin/posts/')return desk('게시글 관리',admin.postsPage(posts,url.searchParams,{csrf:env.CSRF_TOKEN??''}));
-      if(path==='/admin/settings/')return desk('운영 안내',admin.settingsPage({username:env.ADMIN_USERNAME,origin,indexing:!previewHost,local:env.LOCAL_PREVIEW===true}));
+      if(path==='/admin/settings/'){
+        const published = posts.filter(p=>p.status==='published');
+        const seen = new Set();
+        const problems = published.map(p=>{
+          const issues = [];
+          const title = (p.seoTitle||'').trim().toLowerCase();
+          if(!title) issues.push('검색 제목 없음');
+          else if(seen.has(title)) issues.push('검색 제목 중복');
+          seen.add(title);
+          if(!p.description?.trim()) issues.push('검색 설명 없음');
+          if((p.coverRef||p.cover||p.coverUrl)&&!p.imageAlt?.trim()) issues.push('이미지 설명 없음');
+          if(config.categories.some(c=>c.slug===p.category&&c.reviewRequired)&&(!p.reviewApproved||!p.reviewer||!p.reviewedAt)) issues.push('검수 정보 확인');
+          return issues.length ? `<li><a href="/admin/edit/${encodeURIComponent(p.id)}/">${esc(p.title)}</a> · ${issues.join(', ')}</li>` : '';
+        }).filter(Boolean);
+        const summary = `<details class="desk-card desk-settings"><summary>발행 글 ${published.length}개 중 검색 정보 확인 필요 ${problems.length}개</summary><ul>${problems.join('')}</ul></details>`;
+        return desk('운영 안내',admin.settingsPage({username:env.ADMIN_USERNAME,origin,indexing:!previewHost,local:env.LOCAL_PREVIEW===true})+summary);
+      }
       if(path==='/admin/new/')return desk('새 글 작성',admin.editorPage({},env.CSRF_TOKEN??''));
       const deletion=path.match(/^\/admin\/delete\/([\w-]+)\/$/);if(deletion){const p=await repo.get(deletion[1]);return p?desk('게시글 삭제',admin.deletePage(p,env.CSRF_TOKEN??'')):notFound();}
       const edit=path.match(/^\/admin\/edit\/([\w-]+)\/$/);if(edit){const p=await repo.get(edit[1]);return p?desk('글 수정',admin.editorPage(p,env.CSRF_TOKEN??'')):notFound();}

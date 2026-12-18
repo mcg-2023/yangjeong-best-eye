@@ -13,7 +13,7 @@ test('clinic host collects public visits, renders analytics, and keeps analytics
   const payload={kind:'pageview',hitId:randomUUID(),visitorId:randomUUID(),sessionId:randomUUID(),pageViewId:randomUUID(),pageUrl:origin+'/',title:'홈페이지 확인'};
   const send=(patch={},extra={})=>app.fetch(new Request(origin+'/api/public/track?site_id=yjbest',{method:'POST',headers:{origin,'content-type':'application/json','user-agent':'Chrome/120'},body:JSON.stringify({...payload,...patch})}),{...env,...extra});
   try{
-    assert.match(await (await get('/')).text(),/tracker\.js\?v=1\.2\.0-clinic\.12" data-site-id="yjbest"/);
+    assert.match(await (await get('/')).text(),/tracker\.js\?v=1\.2\.0-clinic\.13" data-site-id="yjbest"/);
     assert.equal((await send()).status,204);
     assert.equal((await send({kind:'event',eventName:'전화문의'})).status,204);
     const overview=await (await get('/api/statistics/overview?period=today')).json();

@@ -51,7 +51,7 @@ export function validatePost(post, publishing=false,options={}) {
   return errors;
 }
 export function relatedPosts(post, posts) {
-  return posts.filter(p=>p.id!==post.id&&p.status==='published'&&(isTestPost(post)||!isTestPost(p))).map(p=>({p,score:(p.category===post.category?10:0)+(p.tags??[]).filter(t=>(post.tags??[]).includes(t)).length*3})).filter(v=>v.score>0).sort((a,b)=>b.score-a.score||b.p.updatedAt.localeCompare(a.p.updatedAt)).slice(0,3).map(v=>v.p);
+  return posts.filter(p=>p.id!==post.id&&p.status==='published'&&(isTestPost(post)||!isTestPost(p))).map(p=>({p,score:(p.category===post.category?10:0)+(p.tags??[]).filter(t=>(post.tags??[]).includes(t)).length*3})).filter(v=>v.score>0).sort((a,b)=>b.score-a.score||(b.p.updatedAt??'').localeCompare(a.p.updatedAt??'')).slice(0,3).map(v=>v.p);
 }
 export function publicationData(input, existing, now=new Date().toISOString()) {
   const status=['published','medical_review','draft','archived'].includes(input.status)?input.status:'draft';
