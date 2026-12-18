@@ -72,31 +72,71 @@ function summarizePages(sessions, query, titleSuffix) {
   })).sort(byCount);
 }
 
-function summarizeEvents(hits, query) {
+function pageKey(site, value) {
+  try {
+    const url = new URL(value);
+    const path = url.pathname.replace(/\/index\.html?$/i,'/').replace(/\/+$/, '') || '/';
+    return JSON.stringify([site, url.origin, path, url.searchParams.get('tag')]);
+  } catch { return ''; }
+}
+export function clickDestination(hit) {
+  if (hit.eventCategory !== 'click' || !/^내부 링크 클릭(?:\s*·\s*\/|$)/.test(hit.eventName)) return '';
+  try {
+    const source = new URL(hit.pageUrl);
+    const value = hit.eventValue || hit.eventName.split('·').slice(1).join('·').trim();
+    if (!value) return '';
+    const url = new URL(value, source);
+    if (url.origin !== source.origin || url.username || url.password || !/^https?:$/.test(url.protocol)) return '';
+    return url.origin + url.pathname;
+  } catch { return ''; }
+}
+export function articleId(value) {
+  try {
+    return new URL(value).pathname.match(/^\/(?:[a-z]{2}\/)?(?:health|blog|articles)\/(?:post\/)?([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})\/?$/i)?.[1] || '';
+  } catch { return ''; }
+}
+function eventTitles(records, suffix, published, ownSite) {
+  const titles = new Map();
+  for (const hit of records) {
+    const raw = typeof hit.title === 'string' ? hit.title.trim() : '';
+    if (!raw) continue;
+    const key = pageKey(hit.siteId, hit.pageUrl);
+    const title = suffix && raw.endsWith(suffix) ? raw.slice(0,-suffix.length).trim() : raw;
+    if (key && title && (!titles.has(key) || hit.createdAt >= titles.get(key).at))
+      titles.set(key, {title, at:hit.createdAt});
+  }
+  return (site,url) => (ownSite === site && published.get(articleId(url))) ||
+    titles.get(pageKey(site,url))?.title || '';
+}
+function summarizeEvents(hits, query, titleFor) {
   const groups = new Map();
   for (const recorded of hits) {
     const hit = normalizeScrollEvent(recorded);
-    if (!hit?.eventName || !normalize(hit.eventName).includes(query)) continue;
+    if (!hit?.eventName) continue;
     const category = hit.eventCategory || 'click';
-    const key = JSON.stringify([category, hit.eventName]);
-    if (!groups.has(key)) groups.set(key, {name: hit.eventName, category, hits: []});
+    const destination = clickDestination(hit);
+    const key = JSON.stringify([category, hit.eventName, destination && pageKey(hit.siteId,destination)]);
+    if (!groups.has(key)) groups.set(key, {name: hit.eventName, category, destination, hits: []});
     groups.get(key).hits.push(hit);
   }
-  return [...groups.values()].map(({name, category, hits: matches}) => {
+  return [...groups.values()].map(({name, category, destination, hits: matches}) => {
+    const title = destination ? titleFor(matches[0].siteId,destination) ||
+      matches.find(hit=>hit.linkTitle)?.linkTitle || '' : '';
     const pages = new Map();
     for (const hit of matches) {
-      const page = pages.get(hit.pageUrl) || {name: hit.pageUrl, count: 0, ids: new Set(), lastAt: ''};
+      const page = pages.get(hit.pageUrl) || {name: hit.pageUrl, title: titleFor(hit.siteId,hit.pageUrl), count: 0, ids: new Set(), lastAt: ''};
       page.count++;
       page.ids.add(siteKey(hit, 'visitorId'));
       if (hit.createdAt > page.lastAt) page.lastAt = hit.createdAt;
       pages.set(hit.pageUrl, page);
     }
     return {
-      name, category, count: matches.length,
+      name, category, title, destination, count: matches.length,
       visitors: new Set(matches.map(hit => siteKey(hit, 'visitorId'))).size,
       pages: [...pages.values()].map(({ids, ...page}) => ({...page, visitors: ids.size})).sort(byCount),
     };
-  }).sort((a, b) => {
+  }).filter(e => !query || [e.name,e.title,e.destination,...e.pages.flatMap(p=>[p.title,p.name])]
+    .some(value=>normalize(value).includes(query))).sort((a, b) => {
     const order = {conversion: 0, click: 1, scroll: 2};
     const categoryOrder = (order[a.category] ?? 3) - (order[b.category] ?? 3);
     if (a.category === 'scroll' && b.category === 'scroll') {
@@ -125,7 +165,7 @@ function trendRows(views, range) {
 }
 
 export function aggregate(hits, firstSeen, range, {
-  visitorType = 'human', page = '', event = '', sessionPage = 1, sessionFilters = {}, pageTitleSuffix = '',
+  visitorType = 'human', page = '', event = '', sessionPage = 1, sessionFilters = {}, pageTitleSuffix = '', publishedTitles = new Map(), ownSite = '',
 } = {}) {
   const allSessions = new Map();
   const durations = new Map();
@@ -188,7 +228,7 @@ export function aggregate(hits, firstSeen, range, {
     },
     trend: trendRows(views, range),
     pages: summarizePages(sessions, normalize(page).trim(), pageTitleSuffix),
-    events: summarizeEvents(events, normalize(event).trim()),
+    events: summarizeEvents(events, normalize(event).trim(), eventTitles(hits, pageTitleSuffix, publishedTitles, ownSite)),
     referrers: group(rows, row => row.source),
     devices: group(rows, row => row.device),
     os: group(rows, row => row.os),

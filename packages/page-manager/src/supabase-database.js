@@ -17,6 +17,16 @@ export function createSupabaseDatabase({url,secretKey,fetchImpl=fetch}={}) {
   }
   const post=row=>typeof row.data==='string'?JSON.parse(row.data):row.data;
   return {analytics:supabaseAnalytics(base,headers,fetchImpl),posts:{
+    async publishedTitles(ids){
+      const titles=new Map();
+      for(let start=0;start<ids.length;start+=80){
+        const batch=ids.slice(start,start+80);
+        const rows=await (await query({select:'id,title:data->>title',id:'in.('+batch.join(',')+')',
+          'data->>status':'eq.published','data->>recordType':'is.null'})).json();
+        for(const row of rows)if(row.title?.trim())titles.set(row.id,row.title.trim());
+      }
+      return titles;
+    },
     async list(){
       const items=[],limit=100;
       for(let offset=0;;offset+=limit){

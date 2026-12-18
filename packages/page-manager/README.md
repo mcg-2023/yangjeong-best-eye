@@ -1,4 +1,4 @@
-# 관리자 페이지 패키지 1.2.0-clinic.13
+# 관리자 페이지 패키지 1.2.0-clinic.14
 
 Vercel + Supabase용 관리자 패키지입니다. 굿맨 방식의 방문통계와 더편한플란트치과 블로그에서 검증한 자동 수집 설정을 포함합니다.
 
@@ -11,7 +11,7 @@ Vercel + Supabase용 관리자 패키지입니다. 굿맨 방식의 방문통계
 
 ## 설치
 
-- **기존 clinic.6 이상**은 `mcg-page-manager-1.2.0-clinic.13.tgz`를 설치하고 관리자 자산을 다시 빌드합니다. 기존 50%·90% 기록도 새 이름으로 집계합니다.
+- **기존 clinic.6 이상**은 `mcg-page-manager-1.2.0-clinic.14.tgz`를 설치하고 관리자 자산을 다시 빌드합니다. 기존 50%·90% 기록도 새 이름으로 집계합니다.
 - **clinic.5에서 업데이트**할 때는 `supabase/02-analytics-upgrade.sql`을 실행합니다.
 - **새 프로젝트**는 `starter`와 `supabase/01-new-project.sql`을 사용합니다.
 

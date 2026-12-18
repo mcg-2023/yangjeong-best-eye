@@ -1,4 +1,4 @@
-# Vercel + Supabase 배포 · 1.2.0-clinic.13
+# Vercel + Supabase 배포 · 1.2.0-clinic.14
 
 ## 새 프로젝트
 
@@ -36,14 +36,14 @@ Vercel의 `api/index.js`는 Node.js Fetch 방식으로 홈페이지와 관리자
 
 이미 적용된 통계 SQL과 수집 기록은 새 버전에서 그대로 사용합니다.
 
-1. 새 tgz를 프로젝트 vendor 폴더로 옮기고 `npm install ./vendor/mcg-page-manager-1.2.0-clinic.13.tgz`를 실행합니다.
+1. 새 tgz를 프로젝트 vendor 폴더로 옮기고 `npm install ./vendor/mcg-page-manager-1.2.0-clinic.14.tgz`를 실행합니다.
 2. `npm run build`로 관리자 페이지 자산과 추적 스크립트를 갱신한 후 배포합니다. 변경된 package.json과 package-lock.json을 함께 반영합니다.
 3. 공개 사이트에서 이미 연결한 추적 스크립트의 호스트와 사이트 ID를 계속 사용합니다.
 
 ## 기존 clinic.5 프로젝트 업데이트
 
 1. 기존 Supabase SQL Editor에서 **supabase/02-analytics-upgrade.sql**만 실행합니다. 기존 게시글과 이미지는 유지됩니다.
-2. 새 tgz를 프로젝트 vendor 폴더로 복사하고 `npm install ./vendor/mcg-page-manager-1.2.0-clinic.13.tgz`를 실행합니다. package-lock.json 변경도 함께 배포합니다.
+2. 새 tgz를 프로젝트 vendor 폴더로 복사하고 `npm install ./vendor/mcg-page-manager-1.2.0-clinic.14.tgz`를 실행합니다. package-lock.json 변경도 함께 배포합니다.
 3. 기존 `page-manager.config.js`·홈페이지 코드·환경변수는 유지합니다. 빌드에서 `copyPageManagerAssets('public/page-manager')`를 실행해 tracker.js/statistics.js/statistics.css를 포함합니다.
 4. 공개 템플릿에 추적 스크립트를 추가합니다. 기존 라우터가 /admin, /api/posts만 전달한다면 **/api/public/track 및 /api/statistics/** 도 `manager.fetch(request)`에 전달하도록 변경합니다. 동봉 starter는 이미 연결되어 있습니다.
 5. Vercel 재배포 후 통계 사이트 관리에서 허용 도메인을 확인합니다. 변경 전 PHP/MySQL 통계 자료의 이관은 별도 작업이며 이 패키지는 설치 이후 방문부터 수집합니다.

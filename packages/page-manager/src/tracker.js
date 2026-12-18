@@ -105,7 +105,12 @@
     });
     var name = internal ? '내부 링크 클릭 · ' + url.pathname : '외부 링크 클릭 · ' + url.hostname + url.pathname;
     if (channel) name = channel[1];
-    trackEvent(name, 'click', clean(url.href));
+    if (internal && !channel) {
+      var heading = anchor.querySelector('h1,h2,h3,h4,[data-post-title]');
+      var label = heading && heading.textContent || anchor.getAttribute('title') || anchor.getAttribute('aria-label') || '';
+      ensure();
+      send('event', {eventName:name, eventCategory:'click', eventValue:clean(url.href), linkTitle:label.trim().replace(/\s+/g,' ').slice(0,150)});
+    } else trackEvent(name, 'click', clean(url.href));
   }
   document.addEventListener('click', recordLink, true);
   document.addEventListener('auxclick', recordLink, true);

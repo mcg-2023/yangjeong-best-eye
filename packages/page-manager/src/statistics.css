@@ -83,7 +83,11 @@
 .pm-url { max-width:100%; display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .pm-events-table td:first-child { width:42%; }
 .pm-event-button,.pm-ip { border:0; padding:0; background:transparent; font:inherit; cursor:pointer; text-align:left; }
-.pm-event-button { color:var(--pm-ink); }
+.pm-event-button { color:var(--pm-ink); white-space:normal; overflow-wrap:anywhere; }
+.pm-event-source>.pm-url { white-space:normal; overflow-wrap:anywhere; font-weight:600; }
+.pm-events-table .pm-destination,.pm-event-source small { display:block; margin-top:4px; font-size:12px; }
+.pm-events-table .pm-destination a,.pm-event-source small a { color:var(--pm-muted); }
+.pm-events-table>tbody>tr:not(.pm-expanded)>td:first-child { max-width:0; }
 .pm-event-button span { margin-right:8px; color:var(--pm-muted); }
 .pm-event-button:hover,.pm-ip:hover { text-decoration:underline; }
 .pm-expanded>td:first-child { max-width:none; padding:12px; background:#fafbfe; }

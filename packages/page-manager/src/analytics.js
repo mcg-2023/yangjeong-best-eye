@@ -1,5 +1,5 @@
 import {isIP} from 'node:net';
-import {aggregate,normalizeScrollEvent} from './analytics-report.js';
+import {aggregate,normalizeScrollEvent,articleId,clickDestination} from './analytics-report.js';
 import {sessionNetworks} from './analytics-networks.js';
 import {analyticsStore} from './analytics-store.js';
 import {withAutomaticSite,withAutomaticSites} from './analytics-sites.js';
@@ -75,7 +75,7 @@ export async function analyticsRoutes(request,env,config,desk){
    if(p.kind==='event'&&!text(p.eventName))return json({error:'이벤트 이름이 필요합니다.'},400,cors);
    let ip='';if(env.VERCEL==='1'||config.analytics.trustProxy){const candidate=((env.VERCEL==='1'?request.headers.get('x-vercel-forwarded-for'):null)||request.headers.get('x-forwarded-for')||request.headers.get('x-real-ip')||'').split(',')[0].trim();if(isIP(candidate))ip=candidate;}
    const ua=text(request.headers.get('user-agent'),1000),utm={};for(const key of ['source','medium','campaign','term','content'])utm[key]=text(p.utm?.[key],150);
-   const hit={id:id+':'+p.kind+':'+(p.kind==='event'?p.hitId:p.pageViewId),siteId:id,kind:p.kind,visitorId:p.visitorId,sessionId:p.sessionId,pageViewId:p.pageViewId,createdAt:new Date().toISOString(),pageUrl,title:text(p.title),landingPage:safeUrl(p.landingPage,true)||pageUrl,referrer:safeUrl(p.referrer),source:source(p.referrer && safeUrl(p.referrer) || (utm.source.includes('.') ? 'https://'+utm.source : '')),utm,ua,ip,...deviceInfo(ua,p.automation===true),duration:Math.max(0,Math.min(86400,Math.round(Number(p.duration)||0))),eventName:text(p.eventName),eventCategory:text(p.eventCategory,100),eventValue:text(p.eventValue)};
+   const hit={id:id+':'+p.kind+':'+(p.kind==='event'?p.hitId:p.pageViewId),siteId:id,kind:p.kind,visitorId:p.visitorId,sessionId:p.sessionId,pageViewId:p.pageViewId,createdAt:new Date().toISOString(),pageUrl,title:text(p.title),landingPage:safeUrl(p.landingPage,true)||pageUrl,referrer:safeUrl(p.referrer),source:source(p.referrer && safeUrl(p.referrer) || (utm.source.includes('.') ? 'https://'+utm.source : '')),utm,ua,ip,...deviceInfo(ua,p.automation===true),duration:Math.max(0,Math.min(86400,Math.round(Number(p.duration)||0))),eventName:text(p.eventName),eventCategory:text(p.eventCategory,100),eventValue:text(p.eventValue),linkTitle:text(p.linkTitle)};
    const normalizedHit=normalizeScrollEvent(hit);
    if(normalizedHit)await store.addHit(normalizedHit);
    return new Response(null,{status:204,headers:{...cors,'Cache-Control':'no-store'}});
@@ -119,6 +119,19 @@ export async function analyticsRoutes(request,env,config,desk){
    if (path === '/api/statistics/session-networks') {
      const {sessions} = aggregate(hits, {}, range, options);
      return json({data: await sessionNetworks(sessions)});
+   }
+   const ids = new Set();
+   for(const hit of hits){
+     if(hit.kind!=='event'||hit.siteId!==config.id) continue;
+     for(const address of [hit.pageUrl,clickDestination(hit)]){
+       const id=articleId(address);
+       if(id) ids.add(id);
+     }
+   }
+   options.ownSite=config.id;
+   if(ids.size && env.DB.posts?.publishedTitles){
+     try {options.publishedTitles=await env.DB.posts.publishedTitles([...ids]);}
+     catch { /* Keep using captured page titles if the content store is unavailable. */ }
    }
    return json({data: aggregate(hits, await store.firstSeen(pairs), range, options)});
  }catch(error){if(error.message?.includes('기간')||error.message?.includes('일')||error.message?.includes('날짜'))return json({error:error.message},400);throw error;}

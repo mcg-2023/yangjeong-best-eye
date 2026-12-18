@@ -77,7 +77,9 @@ test('Goodman report shows hourly buckets, landing bounce rates, independent bot
     const {hit, send, request} = fixtureData;
     const url = origin + '/health/?tag=' + encodeURIComponent('건강') + '&token=private#fragment';
     assert.equal((await send({pageUrl: url})).status, 204);
-    await send({pageViewId: randomUUID(), pageUrl: origin + '/guide/'});
+    // Keep the simulated navigation in chronological order even on fast machines.
+    await new Promise(resolve=>setTimeout(resolve,5));
+    await send({pageViewId: randomUUID(), pageUrl: origin + '/guide/', landingPage:url});
     await send({kind: 'event', hitId: randomUUID(), eventName: '예약 완료', eventCategory: 'conversion', pageUrl: url});
     await send({kind: 'event', hitId: randomUUID(), eventName: '예약 완료', eventCategory: 'conversion', pageUrl: url});
     await send({kind: 'event', hitId: randomUUID(), eventName: '예약 완료', eventCategory: 'click', pageUrl: url});
@@ -237,4 +239,40 @@ test('Supabase data survives a fresh Vercel manager instance; provider IP and su
  const make=()=>createPageManager({id:'clinic'},{fetchImpl,environment});
  for(let i=0;i<5;i++)assert.equal((await make().fetch(new Request('https://clinic.test/api/public/track?site_id=clinic',{method:'POST',headers:{origin:'https://clinic.test','content-type':'application/json','user-agent':'Chrome/120','x-vercel-forwarded-for':'203.0.113.5','x-forwarded-for':'192.0.2.9'},body:JSON.stringify({kind:'pageview',visitorId:randomUUID(),sessionId:randomUUID(),pageViewId:randomUUID(),hitId:randomUUID(),pageUrl:'https://clinic.test/'})}))).status,204);
  const db=createSupabaseDatabase({url:'https://db.supabase.co',secretKey:'sb_secret_test',fetchImpl});const hits=await db.analytics.hits({site:'clinic'});assert.equal(hits.length,5);assert.equal(hits[0].ip,'203.0.113.5');assert.equal(tables.pm_analytics_visitors.length,5);
+});
+
+test('internal links use destination titles, scroll details retain source titles and totals', async () => {
+ const f=fixture({config:{analytics:{pageTitleSuffix:' | 병원'}}});
+ try {
+  const path='/health/'+randomUUID()+'/';
+  await f.send();
+  const event=(name,category,extra={})=>f.send({kind:'event',hitId:randomUUID(),eventName:name,eventCategory:category,...extra});
+  await event('내부 링크 클릭 · '+path,'click',{eventValue:origin+path,linkTitle:'목록 카드'});
+  await event('내부 링크 클릭 · '+path,'click');
+  await f.send({pageViewId:randomUUID(),pageUrl:origin+path.slice(0,-1)+'?utm_source=google',title:'눈 건강 | 병원'});
+  await event('스크롤 50%','scroll');
+  await event('스크롤 90%','scroll');
+  await event('신청 완료','conversion');
+  const load=async(q='')=>(await (await f.request('/api/statistics/overview?period=today'+q)).json()).data.events;
+  const rows=await load();
+  const click=rows.find(e=>e.category==='click');
+  assert.equal(click.title,'눈 건강');
+  assert.equal(click.destination,origin+path);
+  assert.equal(click.count,2);assert.equal(click.visitors,1);
+  assert.equal(rows.filter(e=>e.category==='scroll').length,2);
+  for(const e of rows)assert.equal(e.pages[0].title,'진료 안내');
+  assert.equal(rows[0].name,'신청 완료');
+  assert.equal((await load('&event_filter='+encodeURIComponent('눈 건강'))).length,1);
+ } finally {f.DB.close()}
+});
+test('published article lookup returns only titles for requested IDs',async()=>{
+ const id=randomUUID();
+ const db=createSupabaseDatabase({url:'https://example.test',secretKey:'test',fetchImpl:async url=>{
+  const params=new URL(url).searchParams;
+  assert.equal(params.get('id'),'in.('+id+')');
+  assert.equal(params.get('data->>status'),'eq.published');
+  assert.equal(params.get('select'),'id,title:data->>title');
+  return Response.json([{id,title:'제목'}]);
+ }});
+ assert.equal((await db.posts.publishedTitles([id])).get(id),'제목');
 });

@@ -121,16 +121,17 @@ if ($('#pm-statistics')) {
   function renderEvents(focusKey = '') {
     const query = searchText(eventSearch.value);
     const events = data.events.filter(event =>
-      (eventCategory === 'all' || event.category === eventCategory) && searchText(event.name).includes(query));
+      (eventCategory === 'all' || event.category === eventCategory) && (!query || [event.name,event.title,event.destination,...event.pages.flatMap(p=>[p.title,p.name])]
+        .some(value=>searchText(value).includes(query) || searchURL(value||'').includes(query))));
     const rows = events.map((event, index) => {
-      const key = JSON.stringify([event.category,event.name]);
+      const key = JSON.stringify([event.category,event.name,event.destination]);
       const open = openedEvent === key;
-      const details = open ? table(['페이지','발생 수','방문자 수','마지막 발생'], event.pages.map(page =>
-        [urlCell(page.name), number(page.count), number(page.visitors), escape(shortStamp(page.lastAt))]), [1,2], 'pm-event-pages') : '';
+      const details = open ? table(['페이지 제목 · 주소','발생 수','방문자 수','마지막 발생'], event.pages.map(page =>
+        [page.title ? '<div class="pm-event-source">'+urlCell(page.name,page.title)+'<small>'+urlCell(page.name)+'</small></div>' : urlCell(page.name), number(page.count), number(page.visitors), escape(shortStamp(page.lastAt))]), [1,2], 'pm-event-pages') : '';
       const label = categoryLabels[event.category] || event.category;
       return {
         cells: [
-          `<button type="button" class="pm-event-button" data-event-key="${escape(key)}" aria-expanded="${open}"${open ? ` aria-controls="pm-event-detail-${index}"` : ''}><span aria-hidden="true">${open ? '▾' : '▸'}</span>${escape(event.name)}</button>`,
+          `<button type="button" class="pm-event-button" data-event-key="${escape(key)}" aria-expanded="${open}"${open ? ` aria-controls="pm-event-detail-${index}"` : ''}><span aria-hidden="true">${open ? '▾' : '▸'}</span>${escape(event.title || event.name)}</button>${event.title ? '<small class="pm-destination">'+urlCell(event.destination)+'</small>' : ''}`,
           event.category === 'conversion' ? `<span class="pm-badge pm-human">${escape(label)}</span>` : escape(label),
           number(event.count), number(event.visitors),
         ],
