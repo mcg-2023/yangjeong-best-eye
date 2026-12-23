@@ -594,7 +594,7 @@ body{color:var(--ink);background:#fff;word-break:keep-all;font-size:16px;letter-
 }
 .quick-menu-caption {
   padding: 16px 4px 6px;
-  color: #818b9b;
+  color: var(--muted);
   text-align: center;
   font-size: 9px;
   font-weight: 650;
