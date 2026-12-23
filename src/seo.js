@@ -27,7 +27,7 @@ export function articleSchema(post,origin,path) {
     citation:(post.sources??[]).filter(s=>s.title&&safeLink(s.url)).map(s=>({'@type':'CreativeWork',name:s.title,url:safeLink(s.url)}))};
 }
 export function metadataHead({title,description,path,origin,noindex=false,schema=[],pageType='WebPage',breadcrumbs=[],post,verification={}}) {
-  const canonical=origin+path,fullTitle=path==='/'?homeMetadata.title:title+' | '+h.shortName;
+  const canonical=origin+path,fullTitle=path==='/'?homeMetadata.title:title.trim().endsWith('| '+h.shortName)?title.trim():title+' | '+h.shortName;
   const image=origin+(post?coverUrl(post):'/assets/main_sd1.webp');
   const page={'@type':pageType,'@id':canonical+'#page',url:canonical,name:title,description,inLanguage:'ko-KR',isPartOf:{'@id':origin+'/#website'},publisher:{'@id':origin+'/#clinic'}};
   if(post){page.mainEntity={'@id':canonical+'#article'};if(post.reviewApproved&&post.reviewer&&post.reviewedAt){page.reviewedBy={'@type':'Person',name:post.reviewer};page.lastReviewed=post.reviewedAt;}}
