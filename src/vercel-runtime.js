@@ -43,6 +43,30 @@ export function createVercelHandler({environment=()=>process.env,fetchImpl=fetch
       SITE_URL:origin,SITE_INDEXING:env.SITE_INDEXING||'off',
       GOOGLE_SITE_VERIFICATION:env.GOOGLE_SITE_VERIFICATION,NAVER_SITE_VERIFICATION:env.NAVER_SITE_VERIFICATION,
     });
+    const url=new URL(request.url);
+    if(response.ok && request.method==='GET' && url.pathname.startsWith('/media/') &&
+       response.headers.get('cache-control')?.startsWith('public') &&
+       ['480','800','1200'].includes(url.searchParams.get('thumb'))){
+      const input=Buffer.from(await response.arrayBuffer());
+      try{
+        const {default:sharp}=await import('sharp');
+        const output=await sharp(input,{limitInputPixels:32000000}).rotate()
+          .resize({width:Number(url.searchParams.get('thumb')),withoutEnlargement:true})
+          .webp({quality:82}).toBuffer();
+        const headers=new Headers(response.headers);
+        headers.set('Content-Type','image/webp');
+        headers.set('Cache-Control','public, max-age=3600');
+        headers.set('Vercel-CDN-Cache-Control','public, s-maxage=3600');
+        return new Response(output,{headers});
+      }catch{
+        return new Response(input,{headers:response.headers});
+      }
+    }
+    if(url.pathname==='/' && !url.search && response.status===200 && url.origin===origin &&
+       !response.headers.has('X-Robots-Tag') && !request.headers.has('cookie')){
+      response.headers.set('Cache-Control','public, max-age=0, must-revalidate');
+      response.headers.set('Vercel-CDN-Cache-Control','public, s-maxage=30, stale-while-revalidate=30');
+    }
     return request.method==='HEAD'?new Response(null,{status:response.status,headers:response.headers}):response;
   };
 }

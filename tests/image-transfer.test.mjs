@@ -69,6 +69,12 @@ test('clinic.5 transfers large originals in small requests through the Vercel/Su
     const listing=await (await reopened(new Request(origin+path))).text();
     assert.ok(listing.includes('<img class="post-cover" src="'+cover+'"'),path+' renders the reference-backed thumbnail');
   }
+  const thumb=await reopened(new Request(origin+cover+'?thumb=480'));
+  assert.equal(thumb.headers.get('content-type'),'image/webp');
+  assert.equal(Buffer.from(await thumb.arrayBuffer()).toString('ascii',8,12),'WEBP');
+  const before=queries.length;
+  assert.equal((await reopened(new Request(origin+'/robots.txt'))).status,200);
+  assert.equal(queries.length,before,'robots.txt does not read posts');
   const streamed=await reopened(new Request(origin+src));assert.equal(streamed.headers.get('content-type'),'image/png');
   assert.deepEqual(Buffer.from(await streamed.arrayBuffer()),original);
   assert.deepEqual(Buffer.from(await (await reopened(new Request(origin+cover))).arrayBuffer()),png);
